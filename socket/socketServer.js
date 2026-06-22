@@ -12,7 +12,7 @@ const { registerSocketEvents } = require("./socketEvents");
 const initializeSocket = (httpServer) => {
   const io = new Server(httpServer, {
     cors: {
-      origin: "*",
+      origin: process.env.CLIENT_URL || "http://localhost:5173",
       methods: ["GET", "POST"],
     },
     pingTimeout: 60000,

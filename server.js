@@ -6,6 +6,7 @@ const cors = require("cors");
 const connectDB = require("./config/db");
 const errorHandler = require("./middleware/errorHandler");
 const { initializeSocket } = require("./socket/socketServer");
+const rateLimit = require("express-rate-limit");
 
 // ─── Load Environment Variables ─────────────────────────────────
 dotenv.config();
@@ -14,9 +15,26 @@ dotenv.config();
 const app = express();
 
 // ─── Global Middleware ──────────────────────────────────────────
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(cors({
+  origin: process.env.CLIENT_URL || "http://localhost:5173",
+  credentials: true,
+}));
+app.use(express.json({ limit: "10mb" }));
+app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+
+// ── Rate Limiting ───────────────────────────────────────────────
+const globalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 200,
+  message: { success: false, error: "Too many requests, please try again later" },
+});
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: { success: false, error: "Too many login attempts, please try again later" },
+});
+app.use("/api", globalLimiter);
+app.use("/api/auth", authLimiter);
 
 // ─── Serve Static Files (uploads) ───────────────────────────────
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
@@ -154,3 +172,13 @@ const startServer = async () => {
 };
 
 startServer();
+
+// ── Graceful Shutdown ───────────────────────────────────────────
+process.on("SIGTERM", () => {
+  console.log("\n🛑 SIGTERM received. Shutting down gracefully...");
+  process.exit(0);
+});
+process.on("SIGINT", () => {
+  console.log("\n🛑 SIGINT received. Shutting down gracefully...");
+  process.exit(0);
+});

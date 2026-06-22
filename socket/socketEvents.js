@@ -1,7 +1,6 @@
 // ─── Socket.IO Event Handlers ───────────────────────────────────
-const Conversation = require("../models/Conversation");
 const Message = require("../models/Message");
-const Notification = require("../models/Notification");
+const { createMessage, createMessageNotification, getUnreadNotificationCount } = require("../services/messageService");
 
 /**
  * Register all event handlers for a connected socket
@@ -23,47 +22,14 @@ const registerSocketEvents = (io, socket) => {
     }
   });
 
-  // ─── Property Chat Messages ─────────────────────────────────────
+  // ─── Chat Messages (Real-time primary path) ────────────────────
 
   socket.on("chat:sendMessage", async ({ conversationId, messageText }) => {
     try {
-      if (!messageText || !messageText.trim() || !conversationId) return;
-
-      const conversation = await Conversation.findById(conversationId);
-      if (!conversation) return;
-
-      // Verify user is part of conversation
-      const isBuyer = conversation.buyer.toString() === userId;
-      const isSeller = conversation.seller.toString() === userId;
-      if (!isBuyer && !isSeller) return;
-
-      const receiverId = isBuyer
-        ? conversation.seller.toString()
-        : conversation.buyer.toString();
-
-      // Unarchive and update last message
-      conversation.archivedBy = [];
-      conversation.lastMessage = messageText.trim();
-      conversation.lastMessageAt = Date.now();
-      await conversation.save();
-
-      // Create message in DB
-      const message = await Message.create({
-        conversation: conversationId,
-        sender: userId,
-        receiver: receiverId,
-        message: messageText.trim(),
-      });
-
-      await message.populate("sender", "name profileImage");
-
-      // Create notification
-      const notification = await Notification.create({
-        user: receiverId,
-        title: "New Message",
-        message: `You have a new message regarding ${conversation.propertySnapshot.title}`,
-        type: "system",
-        relatedEntity: conversationId,
+      const { message, conversation, receiverId } = await createMessage({
+        conversationId,
+        senderId: userId,
+        messageText,
       });
 
       // Emit message to the chat room
@@ -71,16 +37,23 @@ const registerSocketEvents = (io, socket) => {
         message: message.toObject(),
       });
 
-      // Emit notification to receiver's personal room
-      io.to(`user:${receiverId}`).emit("notification:new", {
-        notification: notification.toObject(),
-      });
+      // Only create a notification if the receiver is NOT in the chat room
+      const receiverSockets = await io.in(`chat:${conversationId}`).fetchSockets();
+      const receiverInRoom = receiverSockets.some(s => s.user && s.user.id === receiverId);
 
-      // Emit updated unread count to receiver
-      const unreadCount = await Notification.countDocuments({
-        user: receiverId,
-        read: false,
-      });
+      if (!receiverInRoom) {
+        const notification = await createMessageNotification({
+          receiverId,
+          conversationId,
+          propertyTitle: conversation.propertySnapshot.title,
+        });
+
+        io.to(`user:${receiverId}`).emit("notification:new", {
+          notification: notification.toObject(),
+        });
+      }
+
+      const unreadCount = await getUnreadNotificationCount(receiverId);
       io.to(`user:${receiverId}`).emit("notification:unreadCount", {
         count: unreadCount,
       });
@@ -89,7 +62,7 @@ const registerSocketEvents = (io, socket) => {
     }
   });
 
-  // ─── Property Chat Typing Indicators ────────────────────────────
+  // ─── Typing Indicators ──────────────────────────────────────────
 
   socket.on("chat:typing", ({ conversationId }) => {
     if (conversationId) {
@@ -109,7 +82,7 @@ const registerSocketEvents = (io, socket) => {
     }
   });
 
-  // ─── Property Chat Read Receipts ────────────────────────────────
+  // ─── Read Receipts ──────────────────────────────────────────────
 
   socket.on("chat:markRead", async ({ conversationId }) => {
     try {
@@ -124,7 +97,6 @@ const registerSocketEvents = (io, socket) => {
         { $set: { read: true } }
       );
 
-      // Notify the chat room that messages were read
       socket.to(`chat:${conversationId}`).emit("chat:messagesRead", {
         conversationId,
         readBy: userId,
@@ -134,7 +106,7 @@ const registerSocketEvents = (io, socket) => {
     }
   });
 
-
 };
 
 module.exports = { registerSocketEvents };
+

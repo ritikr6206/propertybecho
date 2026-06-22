@@ -70,7 +70,6 @@ const createOrGetConversation = asyncHandler(async (req, res) => {
 const getMyConversations = asyncHandler(async (req, res) => {
   const userId = req.user._id;
 
-  // Find all conversations where user is buyer or seller, and NOT archived by them
   const conversations = await Conversation.find({
     $or: [{ buyer: userId }, { seller: userId }],
     archivedBy: { $ne: userId },
@@ -80,14 +79,28 @@ const getMyConversations = asyncHandler(async (req, res) => {
     .sort("-lastMessageAt")
     .lean();
 
-  // Compute unread counts for each conversation
+  const conversationIds = conversations.map(c => c._id);
+  const unreadCounts = await Message.aggregate([
+    {
+      $match: {
+        conversation: { $in: conversationIds },
+        receiver: userId,
+        read: false,
+      },
+    },
+    {
+      $group: {
+        _id: "$conversation",
+        count: { $sum: 1 },
+      },
+    },
+  ]);
+
+  const unreadMap = {};
+  unreadCounts.forEach(u => { unreadMap[u._id.toString()] = u.count; });
+
   for (let conv of conversations) {
-    const unreadCount = await Message.countDocuments({
-      conversation: conv._id,
-      receiver: userId,
-      read: false,
-    });
-    conv.unreadCount = unreadCount;
+    conv.unreadCount = unreadMap[conv._id.toString()] || 0;
   }
 
   res.status(200).json({
@@ -172,11 +185,23 @@ const getMessages = asyncHandler(async (req, res) => {
     throw new ApiError("Not authorized to view these messages", 403);
   }
 
-  const messages = await Message.find({ conversation: conversationId })
-    .populate("sender", "name profileImage")
-    .sort("createdAt");
+  const limit = parseInt(req.query.limit) || 50;
+  const before = req.query.before;
 
-  // Read Receipts: Mark all unread messages received by this user as read
+  const query = { conversation: conversationId };
+  if (before) {
+    query.createdAt = { $lt: new Date(before) };
+  }
+
+  const messages = await Message.find(query)
+    .populate("sender", "name profileImage")
+    .sort("-createdAt")
+    .limit(limit + 1);
+
+  const hasMore = messages.length > limit;
+  const result = hasMore ? messages.slice(0, limit) : messages;
+  result.reverse();
+
   await Message.updateMany(
     {
       conversation: conversationId,
@@ -190,73 +215,45 @@ const getMessages = asyncHandler(async (req, res) => {
 
   res.status(200).json({
     success: true,
-    data: messages,
+    hasMore,
+    data: result,
   });
 });
 
-// @desc    Send a message
+// @desc    Send a message (REST fallback)
 // @route   POST /api/chats/messages
 // @access  Private
 const sendMessage = asyncHandler(async (req, res) => {
   const { conversationId, messageText } = req.body;
   const senderId = req.user._id;
 
-  if (!messageText || messageText.trim() === "") {
-    throw new ApiError("Message cannot be empty", 400);
-  }
+  const { createMessage, createMessageNotification, getUnreadNotificationCount } = require("../services/messageService");
 
-  const conversation = await Conversation.findById(conversationId);
-  if (!conversation) {
-    throw new ApiError("Conversation not found", 404);
-  }
-
-  if (
-    conversation.buyer.toString() !== senderId.toString() &&
-    conversation.seller.toString() !== senderId.toString()
-  ) {
-    throw new ApiError("Not authorized to send messages in this conversation", 403);
-  }
-
-  // Determine receiver
-  const receiverId = conversation.buyer.toString() === senderId.toString() ? conversation.seller : conversation.buyer;
-
-  // Unarchive the conversation for both users if it was archived
-  conversation.archivedBy = [];
-  conversation.lastMessage = messageText;
-  conversation.lastMessageAt = Date.now();
-  await conversation.save();
-
-  const message = await Message.create({
-    conversation: conversationId,
-    sender: senderId,
-    receiver: receiverId,
-    message: messageText,
+  const { message, conversation, receiverId } = await createMessage({
+    conversationId,
+    senderId,
+    messageText,
   });
 
-  // Create notification for receiver
-  await Notification.create({
-    user: receiverId,
-    title: "New Message",
-    message: `You have a new message regarding ${conversation.propertySnapshot.title}`,
-    type: "system",
-    relatedEntity: conversationId,
+  // Create notification (REST path always creates one since there's no room awareness)
+  const notification = await createMessageNotification({
+    receiverId,
+    conversationId,
+    propertyTitle: conversation.propertySnapshot.title,
   });
 
-  // Populate sender info before returning
-  await message.populate("sender", "name profileImage");
-
-    // Emit real-time events via Socket.IO
-    const io = getIO();
-    if (io) {
-      io.to(`chat:${conversationId}`).emit("chat:newMessage", {
-        message: message.toObject(),
-      });
-      io.to(`user:${receiverId}`).emit("notification:new", {
-        notification: { title: "New Message", message: `New message regarding ${conversation.propertySnapshot.title}`, type: "system" },
-      });
-      const unreadNotifCount = await Notification.countDocuments({ user: receiverId, read: false });
-      io.to(`user:${receiverId}`).emit("notification:unreadCount", { count: unreadNotifCount });
-    }
+  // Emit real-time events via Socket.IO
+  const io = getIO();
+  if (io) {
+    io.to(`chat:${conversationId}`).emit("chat:newMessage", {
+      message: message.toObject(),
+    });
+    io.to(`user:${receiverId}`).emit("notification:new", {
+      notification: notification.toObject(),
+    });
+    const unreadCount = await getUnreadNotificationCount(receiverId);
+    io.to(`user:${receiverId}`).emit("notification:unreadCount", { count: unreadCount });
+  }
 
   res.status(201).json({
     success: true,
@@ -272,3 +269,4 @@ module.exports = {
   getMessages,
   sendMessage,
 };
+
