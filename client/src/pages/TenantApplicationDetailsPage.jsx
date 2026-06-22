@@ -44,6 +44,22 @@ const TenantApplicationDetailsPage = () => {
     }
   };
 
+  const handleChat = async () => {
+    setActionLoading(true);
+    try {
+      const res = await api.post('/chats/conversations', { 
+        propertyId: application.property._id
+      });
+      if (res.data.success) {
+        navigate(`/messages?chat=${res.data.data._id}`);
+      }
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to open chat');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const getStatusColor = (status) => {
     switch(status) {
       case 'pending': return 'bg-blue-100 text-blue-700';
@@ -185,16 +201,6 @@ const TenantApplicationDetailsPage = () => {
             <div className="bg-gray-50 rounded-xl p-5 border border-gray-200">
               <h3 className="font-semibold text-gray-900 mb-4">Application Actions</h3>
               <div className="flex flex-col gap-3">
-                
-                {application.status === 'negotiating' && (
-                  <button
-                    onClick={() => navigate(`/rentals/chat/${applicationId}`)}
-                    disabled={actionLoading}
-                    className="w-full flex items-center justify-center py-2.5 px-4 rounded-lg bg-primary-600 text-white font-medium hover:bg-primary-700 transition-colors disabled:opacity-50"
-                  >
-                    <MessageCircle className="w-5 h-5 mr-2" /> Open Negotiation Chat
-                  </button>
-                )}
 
                 {(application.status === 'pending' || application.status === 'submitted' || application.status === 'under_review') && (
                   <button
@@ -207,8 +213,17 @@ const TenantApplicationDetailsPage = () => {
                 )}
 
                 {application.status === 'approved' && (
-                  <div className="text-center text-green-600 font-medium p-3 bg-green-50 rounded-lg">
-                    Congratulations! Your application is approved.
+                  <div className="flex flex-col gap-3">
+                    <div className="text-center text-green-700 font-medium p-3 bg-green-100 rounded-lg">
+                      Congratulations! Your application is approved.
+                    </div>
+                    <button
+                      onClick={handleChat}
+                      disabled={actionLoading}
+                      className="w-full flex items-center justify-center py-2.5 px-4 rounded-lg bg-primary-600 text-white font-medium hover:bg-primary-700 transition-colors disabled:opacity-50"
+                    >
+                      <MessageCircle className="w-5 h-5 mr-2" /> Chat with Landlord
+                    </button>
                   </div>
                 )}
                 

@@ -1,6 +1,7 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { SocketProvider } from './context/SocketContext';
 import { FavoritesProvider } from './context/FavoritesContext';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -29,9 +30,9 @@ import MyRentalApplicationsPage from './pages/MyRentalApplicationsPage';
 import PropertyApplicationsPage from './pages/PropertyApplicationsPage';
 import ApplicationDetailsPage from './pages/ApplicationDetailsPage';
 import TenantApplicationDetailsPage from './pages/TenantApplicationDetailsPage';
-import RentalChatPage from './pages/RentalChatPage';
 import NotificationsPage from './pages/NotificationsPage';
 import MapSearchPage from './pages/MapSearchPage';
+import MessagesPage from './pages/MessagesPage';
 
 // Admin Pages
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
@@ -45,7 +46,8 @@ import AdminRentalApplicationsPage from './pages/admin/AdminRentalApplicationsPa
 function App() {
   return (
     <AuthProvider>
-      <FavoritesProvider>
+      <SocketProvider>
+        <FavoritesProvider>
         <Router>
           <Routes>
             {/* Admin Routes with dedicated Layout */}
@@ -80,7 +82,8 @@ function App() {
                 <Route path="my-offers" element={<MyOffersPage />} />
                 <Route path="property-offers" element={<PropertyOffersPage />} />
                 <Route path="offers/:id" element={<OfferDetailsPage />} />
-                <Route path="chats" element={<ChatsPage />} />
+                <Route path="messages" element={<MessagesPage />} />
+                <Route path="chats" element={<Navigate to="/messages" replace />} />
                 <Route path="chats/:id" element={<ChatDetailsPage />} />
                 <Route path="properties/:id/verify" element={<SubmitVerificationPage />} />
                 <Route path="my-verifications" element={<MyVerificationsPage />} />
@@ -90,12 +93,12 @@ function App() {
                 <Route path="rentals/my-applications/:applicationId" element={<TenantApplicationDetailsPage />} />
                 <Route path="rentals/property/:propertyId" element={<PropertyApplicationsPage />} />
                 <Route path="rentals/application/:applicationId" element={<ApplicationDetailsPage />} />
-                <Route path="rentals/chat/:applicationId" element={<RentalChatPage />} />
               </Route>
             </Route>
           </Routes>
         </Router>
-      </FavoritesProvider>
+        </FavoritesProvider>
+      </SocketProvider>
     </AuthProvider>
   );
 }

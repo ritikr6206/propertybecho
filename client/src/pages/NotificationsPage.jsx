@@ -2,16 +2,32 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bell, Check, CheckCheck, Trash2, Clock, AlertCircle, ChevronLeft } from 'lucide-react';
 import api from '../utils/api';
+import { useSocket } from '../context/SocketContext';
+import { getSocket } from '../services/socket';
 
 const NotificationsPage = () => {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const navigate = useNavigate();
+  const { connected } = useSocket();
 
   useEffect(() => {
     fetchNotifications();
   }, []);
+
+  // Listen for real-time notifications
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket || !connected) return;
+
+    const handleNewNotification = ({ notification }) => {
+      setNotifications(prev => [notification, ...prev]);
+    };
+
+    socket.on('notification:new', handleNewNotification);
+    return () => socket.off('notification:new', handleNewNotification);
+  }, [connected]);
 
   const fetchNotifications = async () => {
     try {

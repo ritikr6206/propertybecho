@@ -1,9 +1,11 @@
 const express = require("express");
+const http = require("http");
 const path = require("path");
 const dotenv = require("dotenv");
 const cors = require("cors");
 const connectDB = require("./config/db");
 const errorHandler = require("./middleware/errorHandler");
+const { initializeSocket } = require("./socket/socketServer");
 
 // ─── Load Environment Variables ─────────────────────────────────
 dotenv.config();
@@ -29,7 +31,7 @@ app.use("/api/offers", require("./routes/offerRoutes"));
 app.use("/api/chats", require("./routes/chatRoutes"));
 app.use("/api/verifications", require("./routes/verificationRoutes"));
 app.use("/api/rentals", require("./routes/rentalRoutes"));
-app.use("/api/rental-chats", require("./routes/rentalChatRoutes"));
+
 app.use("/api/notifications", require("./routes/notificationRoutes"));
 app.use("/api/location", require("./routes/locationRoutes"));
 
@@ -134,10 +136,16 @@ const PORT = process.env.PORT || 5000;
 const startServer = async () => {
   try {
     await connectDB();
-    app.listen(PORT, () => {
+
+    // Create HTTP server and attach Socket.IO
+    const server = http.createServer(app);
+    initializeSocket(server);
+
+    server.listen(PORT, () => {
       console.log(`\n🚀 Server running in ${process.env.NODE_ENV} mode on port ${PORT}`);
       console.log(`📡 API Base URL: http://localhost:${PORT}`);
-      console.log(`📋 API Docs: http://localhost:${PORT}/\n`);
+      console.log(`📋 API Docs: http://localhost:${PORT}/`);
+      console.log(`⚡ WebSocket: ws://localhost:${PORT}\n`);
     });
   } catch (error) {
     console.error("❌ Failed to start server:", error.message);

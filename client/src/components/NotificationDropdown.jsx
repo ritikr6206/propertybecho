@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bell, Check, CheckCheck, Trash2, Clock, AlertCircle } from 'lucide-react';
 import api from '../utils/api';
+import { useSocket } from '../context/SocketContext';
+import { getSocket } from '../services/socket';
 
 const NotificationDropdown = ({ unreadCount, setUnreadCount }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -9,6 +11,20 @@ const NotificationDropdown = ({ unreadCount, setUnreadCount }) => {
   const [loading, setLoading] = useState(false);
   const dropdownRef = useRef(null);
   const navigate = useNavigate();
+  const { connected } = useSocket();
+
+  // Listen for real-time notifications
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket || !connected) return;
+
+    const handleNewNotification = ({ notification }) => {
+      setNotifications(prev => [notification, ...prev].slice(0, 5));
+    };
+
+    socket.on('notification:new', handleNewNotification);
+    return () => socket.off('notification:new', handleNewNotification);
+  }, [connected]);
 
   // Close dropdown when clicking outside
   useEffect(() => {

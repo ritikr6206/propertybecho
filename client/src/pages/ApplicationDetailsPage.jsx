@@ -74,16 +74,19 @@ const ApplicationDetailsPage = () => {
     }
   };
 
-  const handleVerify = async () => {
-    if (!window.confirm("Mark documents as verified and start negotiation?")) return;
+  const handleChat = async () => {
     setActionLoading(true);
     try {
-      const res = await api.patch(`/rentals/${applicationId}/verify`);
+      // Create or get the conversation for this property with this tenant
+      const res = await api.post('/chats/conversations', { 
+        propertyId: application.property._id,
+        otherUserId: application.tenant._id 
+      });
       if (res.data.success) {
-        navigate(`/rentals/chat/${applicationId}`);
+        navigate(`/messages?chat=${res.data.data._id}`);
       }
     } catch (err) {
-      alert(err.response?.data?.error || 'Failed to verify');
+      alert(err.response?.data?.error || 'Failed to open chat');
     } finally {
       setActionLoading(false);
     }
@@ -208,31 +211,10 @@ const ApplicationDetailsPage = () => {
             </div>
 
             {/* Actions for Landlord */}
-            {(application.status === 'pending' || application.status === 'submitted' || application.status === 'under_review' || application.status === 'negotiating' || application.status === 'documents_verified') && (
+            {(application.status === 'pending' || application.status === 'submitted' || application.status === 'under_review') && (
               <div className="bg-gray-50 rounded-xl p-5 border border-gray-200">
                 <h3 className="font-semibold text-gray-900 mb-4">Review Decision</h3>
                 <div className="flex flex-col gap-3">
-                  
-                  {(application.status === 'pending' || application.status === 'submitted' || application.status === 'under_review') && (
-                    <button
-                      onClick={handleVerify}
-                      disabled={actionLoading}
-                      className="w-full flex items-center justify-center py-2.5 px-4 rounded-lg bg-primary-600 text-white font-medium hover:bg-primary-700 transition-colors disabled:opacity-50"
-                    >
-                      <CheckCircle className="w-5 h-5 mr-2" /> Verify Documents & Negotiate
-                    </button>
-                  )}
-
-                  {(application.status === 'negotiating' || application.status === 'documents_verified') && (
-                    <button
-                      onClick={() => navigate(`/rentals/chat/${applicationId}`)}
-                      disabled={actionLoading}
-                      className="w-full flex items-center justify-center py-2.5 px-4 rounded-lg bg-primary-600 text-white font-medium hover:bg-primary-700 transition-colors disabled:opacity-50"
-                    >
-                      <MessageCircle className="w-5 h-5 mr-2" /> Open Negotiation Chat
-                    </button>
-                  )}
-
                   <button
                     onClick={handleApprove}
                     disabled={actionLoading}
@@ -248,6 +230,20 @@ const ApplicationDetailsPage = () => {
                     <XCircle className="w-5 h-5 mr-2" /> Reject Application
                   </button>
                 </div>
+              </div>
+            )}
+
+            {application.status === 'approved' && (
+              <div className="bg-green-50 rounded-xl p-5 border border-green-200">
+                <h3 className="font-semibold text-green-900 mb-2">Application Approved</h3>
+                <p className="text-sm text-green-700 mb-4">You can now chat with the tenant to finalize details.</p>
+                <button
+                  onClick={handleChat}
+                  disabled={actionLoading}
+                  className="w-full flex items-center justify-center py-2.5 px-4 rounded-lg bg-primary-600 text-white font-medium hover:bg-primary-700 transition-colors disabled:opacity-50"
+                >
+                  <MessageCircle className="w-5 h-5 mr-2" /> Chat with Tenant
+                </button>
               </div>
             )}
           </div>

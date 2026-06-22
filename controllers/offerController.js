@@ -1,3 +1,4 @@
+const { getIO } = require("../socket/socketInstance");
 const Offer = require("../models/Offer");
 const Property = require("../models/Property");
 const Notification = require("../models/Notification");
@@ -203,6 +204,13 @@ const acceptOffer = asyncHandler(async (req, res) => {
     offer._id
   );
 
+  // Emit real-time offer update
+  const io = getIO();
+  if (io) {
+    io.to(`user:${offer.buyer.toString()}`).emit("offer:updated", { offerId: offer._id, status: "accepted" });
+    io.to(`user:${offer.seller.toString()}`).emit("offer:updated", { offerId: offer._id, status: "accepted" });
+  }
+
   res.status(200).json({
     success: true,
     data: offer,
@@ -238,6 +246,11 @@ const rejectOffer = asyncHandler(async (req, res) => {
     "offer_rejected",
     offer._id
   );
+
+  const io2 = getIO();
+  if (io2) {
+    io2.to(`user:${offer.buyer.toString()}`).emit("offer:updated", { offerId: offer._id, status: "rejected" });
+  }
 
   res.status(200).json({
     success: true,
@@ -289,6 +302,12 @@ const counterOffer = asyncHandler(async (req, res) => {
     "offer_countered",
     offer._id
   );
+
+  const io3 = getIO();
+  if (io3) {
+    io3.to(`user:${offer.buyer.toString()}`).emit("offer:updated", { offerId: offer._id, status: "countered" });
+    io3.to(`user:${offer.seller.toString()}`).emit("offer:updated", { offerId: offer._id, status: "countered" });
+  }
 
   res.status(200).json({
     success: true,

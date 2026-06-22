@@ -3,11 +3,37 @@ import { Link } from 'react-router-dom';
 import api from '../utils/api';
 import { AuthContext } from '../context/AuthContext';
 import { MessageCircle, Clock, Search, Archive } from 'lucide-react';
+import { useSocket } from '../context/SocketContext';
+import { getSocket } from '../services/socket';
 
 const ChatsPage = () => {
   const { user } = useContext(AuthContext);
   const [conversations, setConversations] = useState([]);
   const [loading, setLoading] = useState(true);
+  const { connected, isUserOnline } = useSocket();
+
+  // Listen for real-time chat updates
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket || !connected) return;
+
+    const handleNewMessage = ({ message }) => {
+      setConversations(prev => prev.map(conv => {
+        if (conv._id === message.conversation) {
+          return {
+            ...conv,
+            lastMessage: message.message,
+            lastMessageAt: message.createdAt,
+            unreadCount: (conv.unreadCount || 0) + (message.sender._id !== user._id ? 1 : 0),
+          };
+        }
+        return conv;
+      }).sort((a, b) => new Date(b.lastMessageAt) - new Date(a.lastMessageAt)));
+    };
+
+    socket.on('chat:newMessage', handleNewMessage);
+    return () => socket.off('chat:newMessage', handleNewMessage);
+  }, [connected, user]);
 
   useEffect(() => {
     fetchConversations();
@@ -101,6 +127,9 @@ const ChatsPage = () => {
                         <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs font-bold w-5 h-5 flex items-center justify-center rounded-full border-2 border-white">
                           {conv.unreadCount}
                         </span>
+                      )}
+                      {isUserOnline(otherParty._id) && (
+                        <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></span>
                       )}
                     </div>
 

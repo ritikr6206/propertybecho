@@ -3,6 +3,8 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import api from '../utils/api';
 import { AuthContext } from '../context/AuthContext';
 import { ArrowLeft, Send, Image as ImageIcon, Loader, Check, CheckCheck, MessageCircle } from 'lucide-react';
+import { useSocket } from '../context/SocketContext';
+import { getSocket } from '../services/socket';
 
 const ChatDetailsPage = () => {
   const { id } = useParams();
@@ -16,19 +18,76 @@ const ChatDetailsPage = () => {
   const [loading, setLoading] = useState(true);
   const [sendLoading, setSendLoading] = useState(false);
   const [error, setError] = useState('');
+  const [isOtherTyping, setIsOtherTyping] = useState(false);
 
   const messagesEndRef = useRef(null);
+  const typingTimeoutRef = useRef(null);
+  const { connected, isUserOnline } = useSocket();
 
+  // Initial fetch + fallback polling when socket is disconnected
   useEffect(() => {
     fetchConversationAndMessages();
     
-    // Auto-polling for Phase 1 (REST APIs)
-    const intervalId = setInterval(() => {
-      fetchMessagesSilently();
-    }, 5000); // Poll every 5 seconds
+    let intervalId;
+    if (!connected) {
+      intervalId = setInterval(() => {
+        fetchMessagesSilently();
+      }, 5000);
+    }
 
-    return () => clearInterval(intervalId);
-  }, [id]);
+    return () => { if (intervalId) clearInterval(intervalId); };
+  }, [id, connected]);
+
+  // Real-time socket events
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket || !connected) return;
+
+    socket.emit('join:conversation', { conversationId: id });
+    socket.emit('chat:markRead', { conversationId: id });
+
+    const handleNewMessage = ({ message }) => {
+      setMessages(prev => {
+        if (prev.find(m => m._id === message._id)) return prev;
+        return [...prev, message];
+      });
+      setTimeout(scrollToBottom, 100);
+      socket.emit('chat:markRead', { conversationId: id });
+    };
+
+    const handleTyping = ({ userId: typingUserId }) => {
+      if (typingUserId !== user._id) {
+        setIsOtherTyping(true);
+        if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+        typingTimeoutRef.current = setTimeout(() => setIsOtherTyping(false), 3000);
+      }
+    };
+
+    const handleStopTyping = ({ userId: typingUserId }) => {
+      if (typingUserId !== user._id) setIsOtherTyping(false);
+    };
+
+    const handleMessagesRead = ({ readBy }) => {
+      if (readBy !== user._id) {
+        setMessages(prev => prev.map(msg =>
+          msg.sender._id === user._id ? { ...msg, read: true } : msg
+        ));
+      }
+    };
+
+    socket.on('chat:newMessage', handleNewMessage);
+    socket.on('chat:typing', handleTyping);
+    socket.on('chat:stopTyping', handleStopTyping);
+    socket.on('chat:messagesRead', handleMessagesRead);
+
+    return () => {
+      socket.emit('leave:conversation', { conversationId: id });
+      socket.off('chat:newMessage', handleNewMessage);
+      socket.off('chat:typing', handleTyping);
+      socket.off('chat:stopTyping', handleStopTyping);
+      socket.off('chat:messagesRead', handleMessagesRead);
+    };
+  }, [id, connected, user]);
 
   const fetchConversationAndMessages = async () => {
     try {
@@ -84,11 +143,14 @@ const ChatDetailsPage = () => {
         messageText: newMessage.trim()
       });
       
-      if (res.data.success) {
+      // When socket is connected, the 'chat:newMessage' event from the server
+      // is the single source of truth — don't add locally to avoid duplicates.
+      // When disconnected (fallback), add from REST response since no socket event will arrive.
+      if (!connected && res.data.success) {
         setMessages(prev => [...prev, res.data.data]);
-        setNewMessage('');
         scrollToBottom();
       }
+      setNewMessage('');
     } catch (err) {
       alert(err.response?.data?.error || "Failed to send message");
     } finally {
@@ -134,7 +196,13 @@ const ChatDetailsPage = () => {
         
         <div className="flex-1 min-w-0">
           <h2 className="font-bold text-gray-900 truncate">{otherParty.name}</h2>
-          <p className="text-xs text-gray-500 truncate">{isBuyer ? 'Seller' : 'Buyer'}</p>
+          <p className="text-xs text-gray-500 truncate">
+            {isUserOnline(otherParty._id) ? (
+              <span className="text-green-500 font-medium">● Online</span>
+            ) : (
+              <span>{isBuyer ? 'Seller' : 'Buyer'}</span>
+            )}
+          </p>
         </div>
       </div>
 
@@ -191,13 +259,37 @@ const ChatDetailsPage = () => {
         <div ref={messagesEndRef} />
       </div>
 
+      {/* Typing Indicator */}
+      {isOtherTyping && (
+        <div className="shrink-0 px-4 py-1 bg-gray-50 border-t border-gray-100">
+          <span className="text-xs text-gray-400 italic flex items-center gap-1">
+            <span className="flex gap-0.5">
+              <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></span>
+              <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></span>
+              <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></span>
+            </span>
+            {otherParty?.name} is typing...
+          </span>
+        </div>
+      )}
+
       {/* Message Input */}
       <div className="shrink-0 bg-white border-t border-gray-200 p-4">
         <form onSubmit={handleSendMessage} className="flex items-center gap-2 max-w-4xl mx-auto">
           <input
             type="text"
             value={newMessage}
-            onChange={(e) => setNewMessage(e.target.value)}
+            onChange={(e) => {
+              setNewMessage(e.target.value);
+              const socket = getSocket();
+              if (socket && connected) {
+                socket.emit('chat:typing', { conversationId: id });
+                if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+                typingTimeoutRef.current = setTimeout(() => {
+                  socket.emit('chat:stopTyping', { conversationId: id });
+                }, 2000);
+              }
+            }}
             placeholder="Type a message..."
             className="flex-1 bg-gray-100 border-transparent focus:bg-white focus:border-primary-500 focus:ring-2 focus:ring-primary-200 rounded-full px-5 py-3 outline-none transition-all text-sm"
           />

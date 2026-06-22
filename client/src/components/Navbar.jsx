@@ -1,42 +1,16 @@
-import React, { useContext, useState, useEffect } from 'react';
+import React, { useContext, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { Home, User, LogOut, Menu, X, Heart, MapPin } from 'lucide-react';
-import api from '../utils/api';
 import NotificationDropdown from './NotificationDropdown';
+import { useSocket } from '../context/SocketContext';
 
 const Navbar = () => {
   const { user, logout } = useContext(AuthContext);
   const [isOpen, setIsOpen] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const { unreadCount, setUnreadCount } = useSocket();
   const navigate = useNavigate();
 
-  // Poll for unread notifications every 30 seconds
-  useEffect(() => {
-    let intervalId;
-    
-    const fetchUnreadCount = async () => {
-      try {
-        if (user) {
-          const res = await api.get('/notifications/unread-count');
-          if (res.data.success) {
-            setUnreadCount(res.data.data.count);
-          }
-        }
-      } catch (error) {
-        console.error('Failed to fetch unread count:', error);
-      }
-    };
-
-    if (user) {
-      fetchUnreadCount();
-      intervalId = setInterval(fetchUnreadCount, 30000);
-    }
-
-    return () => {
-      if (intervalId) clearInterval(intervalId);
-    };
-  }, [user]);
 
   const handleLogout = async () => {
     await logout();
@@ -95,7 +69,7 @@ const Navbar = () => {
                     <Link to="/profile" className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-primary-600 rounded-t-xl">
                       Profile
                     </Link>
-                    <Link to="/chats" className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-primary-600">
+                                    <Link to="/messages" className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-primary-600">
                       Messages
                     </Link>
                     <Link to="/my-offers" className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-primary-600">
@@ -197,8 +171,8 @@ const Navbar = () => {
                 >
                   Profile
                 </Link>
-                <Link 
-                  to="/chats" 
+                                <Link 
+                  to="/messages" 
                   className="block px-3 py-3 rounded-md text-base font-medium text-gray-900 hover:bg-gray-50"
                   onClick={() => setIsOpen(false)}
                 >

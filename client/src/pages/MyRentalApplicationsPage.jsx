@@ -1,18 +1,35 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import api from '../utils/api';
 import { Home, FileText, CheckCircle, XCircle, Clock, Trash2, MessageCircle } from 'lucide-react';
+import { useSocket } from '../context/SocketContext';
+import { getSocket } from '../services/socket';
 
-const TABS = ['All', 'Pending', 'Under Review', 'Negotiating', 'Approved', 'Rejected'];
+const TABS = ['All', 'Pending', 'Under Review', 'Approved', 'Rejected'];
 
 const MyRentalApplicationsPage = () => {
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('All');
+  const { connected } = useSocket();
+  const navigate = useNavigate();
 
   useEffect(() => {
     fetchApplications();
   }, []);
+
+  // Real-time rental application updates
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket || !connected) return;
+
+    const handleRentalUpdated = () => {
+      fetchApplications();
+    };
+
+    socket.on('rental:updated', handleRentalUpdated);
+    return () => socket.off('rental:updated', handleRentalUpdated);
+  }, [connected]);
 
   const fetchApplications = async () => {
     try {
@@ -37,11 +54,21 @@ const MyRentalApplicationsPage = () => {
     }
   };
 
+  const handleChat = async (propertyId) => {
+    try {
+      const res = await api.post('/chats/conversations', { propertyId });
+      if (res.data.success) {
+        navigate(`/messages?chat=${res.data.data._id}`);
+      }
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to open chat');
+    }
+  };
+
   const filteredApplications = applications.filter(app => {
     if (activeTab === 'All') return true;
     if (activeTab === 'Pending') return app.status === 'pending' || app.status === 'submitted';
     if (activeTab === 'Under Review') return app.status === 'under_review';
-    if (activeTab === 'Negotiating') return app.status === 'negotiating' || app.status === 'documents_verified';
     if (activeTab === 'Approved') return app.status === 'approved';
     if (activeTab === 'Rejected') return app.status === 'rejected';
     return true;
@@ -161,14 +188,12 @@ const MyRentalApplicationsPage = () => {
                         </div>
                       )}
                       
-                      {app.status === 'negotiating' && (
+                      {app.status === 'approved' && (
                         <button
-                          onClick={() => {
-                            window.location.href = `/rentals/chat/${app._id}`;
-                          }}
+                          onClick={() => handleChat(app.property?._id)}
                           className="flex items-center px-4 py-2 bg-primary-600 text-white hover:bg-primary-700 rounded-lg text-sm font-bold transition-colors"
                         >
-                          <MessageCircle className="w-4 h-4 mr-2" /> Open Chat
+                          <MessageCircle className="w-4 h-4 mr-2" /> Chat
                         </button>
                       )}
 

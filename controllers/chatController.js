@@ -1,3 +1,4 @@
+const { getIO } = require("../socket/socketInstance");
 const Conversation = require("../models/Conversation");
 const Message = require("../models/Message");
 const Property = require("../models/Property");
@@ -9,20 +10,31 @@ const asyncHandler = require("../utils/asyncHandler");
 // @route   POST /api/chats/conversations
 // @access  Private
 const createOrGetConversation = asyncHandler(async (req, res) => {
-  const { propertyId } = req.body;
+  const { propertyId, otherUserId } = req.body;
 
   const property = await Property.findById(propertyId);
   if (!property) {
     throw new ApiError("Property not found", 404);
   }
 
-  // Prevent owner from messaging themselves
-  if (property.owner.toString() === req.user._id.toString()) {
-    throw new ApiError("You cannot message yourself", 400);
-  }
+  const isOwner = property.owner.toString() === req.user._id.toString();
+  let buyerId, sellerId;
 
-  const buyerId = req.user._id;
-  const sellerId = property.owner;
+  if (isOwner) {
+    // Owner (landlord/seller) initiating chat — needs otherUserId (tenant/buyer)
+    if (!otherUserId) {
+      throw new ApiError("You cannot message yourself. Provide otherUserId for the other party.", 400);
+    }
+    if (otherUserId.toString() === req.user._id.toString()) {
+      throw new ApiError("You cannot message yourself", 400);
+    }
+    buyerId = otherUserId;
+    sellerId = req.user._id;
+  } else {
+    // Buyer/Tenant initiating chat
+    buyerId = req.user._id;
+    sellerId = property.owner;
+  }
 
   // Check if conversation already exists
   let conversation = await Conversation.findOne({
@@ -32,7 +44,6 @@ const createOrGetConversation = asyncHandler(async (req, res) => {
   });
 
   if (!conversation) {
-    // Determine snapshot image
     const snapshotImage = property.images && property.images.length > 0 ? property.images[0].url : null;
 
     conversation = await Conversation.create({
@@ -233,6 +244,19 @@ const sendMessage = asyncHandler(async (req, res) => {
 
   // Populate sender info before returning
   await message.populate("sender", "name profileImage");
+
+    // Emit real-time events via Socket.IO
+    const io = getIO();
+    if (io) {
+      io.to(`chat:${conversationId}`).emit("chat:newMessage", {
+        message: message.toObject(),
+      });
+      io.to(`user:${receiverId}`).emit("notification:new", {
+        notification: { title: "New Message", message: `New message regarding ${conversation.propertySnapshot.title}`, type: "system" },
+      });
+      const unreadNotifCount = await Notification.countDocuments({ user: receiverId, read: false });
+      io.to(`user:${receiverId}`).emit("notification:unreadCount", { count: unreadNotifCount });
+    }
 
   res.status(201).json({
     success: true,

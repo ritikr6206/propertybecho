@@ -3,6 +3,8 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import api from '../utils/api';
 import { AuthContext } from '../context/AuthContext';
 import { ArrowLeft, Clock, History, User, AlertCircle, CheckCircle, XCircle } from 'lucide-react';
+import { useSocket } from '../context/SocketContext';
+import { getSocket } from '../services/socket';
 
 const OfferDetailsPage = () => {
   const { id } = useParams();
@@ -21,6 +23,22 @@ const OfferDetailsPage = () => {
   useEffect(() => {
     fetchOfferDetails();
   }, [id]);
+
+  // Real-time offer updates
+  const { connected } = useSocket();
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket || !connected) return;
+
+    const handleOfferUpdated = ({ offerId }) => {
+      if (offerId === id || offerId?.toString() === id) {
+        fetchOfferDetails();
+      }
+    };
+
+    socket.on('offer:updated', handleOfferUpdated);
+    return () => socket.off('offer:updated', handleOfferUpdated);
+  }, [id, connected]);
 
   const fetchOfferDetails = async () => {
     try {

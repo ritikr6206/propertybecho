@@ -1,5 +1,5 @@
+const { getIO } = require("../socket/socketInstance");
 const RentalApplication = require("../models/RentalApplication");
-const RentalConversation = require("../models/RentalConversation");
 const Property = require("../models/Property");
 const Notification = require("../models/Notification");
 const ApiError = require("../utils/ApiError");
@@ -215,41 +215,32 @@ exports.verifyDocuments = async (req, res, next) => {
     }
 
     // Update Application
-    application.status = "negotiating";
+    application.status = "approved"; // Changing to approved directly or keeping under review based on flow
     application.statusHistory.push({
       status: "documents_verified",
       changedBy: req.user._id,
     });
-    application.statusHistory.push({
-      status: "negotiating",
-      changedBy: req.user._id,
-    });
     await application.save();
-
-    // Create Conversation if not exists
-    let conversation = await RentalConversation.findOne({ application: application._id });
-    if (!conversation) {
-      conversation = await RentalConversation.create({
-        application: application._id,
-        tenant: application.tenant,
-        landlord: application.landlord,
-      });
-    }
 
     // Notify Tenant
     await Notification.create({
       user: application.tenant,
       title: "Documents Verified",
-      message: `Your documents for ${application.property.title} have been verified. You can now negotiate terms with the landlord.`,
+      message: `Your documents for ${application.property.title} have been verified.`,
       type: "system",
       relatedEntity: application._id,
-      link: `/rentals/chat/${application._id}`
+      link: `/rentals/my-applications/${application._id}`
     });
+
+    const io = getIO();
+    if (io) {
+      io.to(`user:${application.tenant.toString()}`).emit("rental:updated", { applicationId: application._id, status: application.status });
+      io.to(`user:${application.landlord.toString()}`).emit("rental:updated", { applicationId: application._id, status: application.status });
+    }
 
     res.status(200).json({
       success: true,
-      data: application,
-      conversationId: conversation._id,
+      data: application
     });
   } catch (error) {
     next(error);
@@ -299,6 +290,12 @@ exports.approveApplication = async (req, res, next) => {
       relatedEntity: application._id,
       link: `/rentals/my-applications`
     });
+
+    const io = getIO();
+    if (io) {
+      io.to(`user:${application.tenant.toString()}`).emit("rental:updated", { applicationId: application._id, status: application.status });
+      io.to(`user:${application.landlord.toString()}`).emit("rental:updated", { applicationId: application._id, status: application.status });
+    }
 
     res.status(200).json({
       success: true,
@@ -352,6 +349,12 @@ exports.rejectApplication = async (req, res, next) => {
       link: `/rentals/my-applications`
     });
 
+    const io = getIO();
+    if (io) {
+      io.to(`user:${application.tenant.toString()}`).emit("rental:updated", { applicationId: application._id, status: application.status });
+      io.to(`user:${application.landlord.toString()}`).emit("rental:updated", { applicationId: application._id, status: application.status });
+    }
+
     res.status(200).json({
       success: true,
       data: application,
@@ -396,6 +399,12 @@ exports.withdrawApplication = async (req, res, next) => {
       type: "rental_application_withdrawn",
       relatedEntity: application._id,
     });
+
+    const io = getIO();
+    if (io) {
+      io.to(`user:${application.tenant.toString()}`).emit("rental:updated", { applicationId: application._id, status: application.status });
+      io.to(`user:${application.landlord.toString()}`).emit("rental:updated", { applicationId: application._id, status: application.status });
+    }
 
     res.status(200).json({
       success: true,

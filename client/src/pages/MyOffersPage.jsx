@@ -2,10 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../utils/api';
 import { Banknote, Clock, CheckCircle, XCircle, ArrowRight, Eye } from 'lucide-react';
+import { useSocket } from '../context/SocketContext';
+import { getSocket } from '../services/socket';
 
 const MyOffersPage = () => {
   const [offers, setOffers] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  const { connected } = useSocket();
 
   useEffect(() => {
     const fetchMyOffers = async () => {
@@ -22,6 +26,21 @@ const MyOffersPage = () => {
     };
     fetchMyOffers();
   }, []);
+
+  // Real-time offer updates
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket || !connected) return;
+
+    const handleOfferUpdated = () => {
+      api.get('/offers/my-offers').then(res => {
+        if (res.data.success) setOffers(res.data.data);
+      }).catch(() => {});
+    };
+
+    socket.on('offer:updated', handleOfferUpdated);
+    return () => socket.off('offer:updated', handleOfferUpdated);
+  }, [connected]);
 
   const getStatusBadge = (status) => {
     switch (status) {

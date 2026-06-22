@@ -1,5 +1,6 @@
 const Notification = require("../models/Notification");
 const ApiError = require("../utils/ApiError");
+const { getIO } = require("../socket/socketInstance");
 
 // @desc    Get all notifications for logged in user
 // @route   GET /api/notifications
@@ -69,6 +70,12 @@ exports.markRead = async (req, res, next) => {
     notification.read = true;
     await notification.save();
 
+    const io = getIO();
+    if (io) {
+      const unreadCount = await Notification.countDocuments({ user: req.user._id, read: false });
+      io.to(`user:${req.user._id}`).emit("notification:unreadCount", { count: unreadCount });
+    }
+
     res.status(200).json({
       success: true,
       data: notification,
@@ -92,6 +99,11 @@ exports.markAllRead = async (req, res, next) => {
         read: true,
       }
     );
+
+    const io = getIO();
+    if (io) {
+      io.to(`user:${req.user._id}`).emit("notification:unreadCount", { count: 0 });
+    }
 
     res.status(200).json({
       success: true,
