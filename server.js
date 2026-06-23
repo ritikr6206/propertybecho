@@ -30,7 +30,7 @@ const globalLimiter = rateLimit({
 });
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 10,
+  max: process.env.NODE_ENV === "production" ? 10 : 100,
   message: { success: false, error: "Too many login attempts, please try again later" },
 });
 app.use("/api", globalLimiter);
