@@ -204,6 +204,10 @@ const acceptOffer = asyncHandler(async (req, res) => {
     offer._id
   );
 
+  // Auto-create transaction
+  const { createTransactionFromOffer } = require("../services/transactionService");
+  await createTransactionFromOffer(offer, property, req.user._id);
+
   // Emit real-time offer update
   const io = getIO();
   if (io) {

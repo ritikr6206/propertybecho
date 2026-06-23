@@ -33,6 +33,8 @@ import TenantApplicationDetailsPage from './pages/TenantApplicationDetailsPage';
 import NotificationsPage from './pages/NotificationsPage';
 import MapSearchPage from './pages/MapSearchPage';
 import MessagesPage from './pages/MessagesPage';
+import MyTransactionsPage from './pages/MyTransactionsPage';
+import TransactionDetailsPage from './pages/TransactionDetailsPage';
 
 // Admin Pages
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
@@ -93,6 +95,8 @@ function App() {
                 <Route path="rentals/my-applications/:applicationId" element={<TenantApplicationDetailsPage />} />
                 <Route path="rentals/property/:propertyId" element={<PropertyApplicationsPage />} />
                 <Route path="rentals/application/:applicationId" element={<ApplicationDetailsPage />} />
+                <Route path="transactions" element={<MyTransactionsPage />} />
+                <Route path="transactions/:id" element={<TransactionDetailsPage />} />
               </Route>
             </Route>
           </Routes>

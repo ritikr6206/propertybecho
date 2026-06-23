@@ -52,6 +52,8 @@ app.use("/api/rentals", require("./routes/rentalRoutes"));
 
 app.use("/api/notifications", require("./routes/notificationRoutes"));
 app.use("/api/location", require("./routes/locationRoutes"));
+app.use("/api/transactions", require("./routes/transactionRoutes"));
+app.use("/api/disputes", require("./routes/disputeRoutes"));
 
 // ─── Health Check Route ─────────────────────────────────────────
 app.get("/", (req, res) => {

@@ -75,6 +75,9 @@ const Navbar = () => {
                     <Link to="/my-offers" className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-primary-600">
                       My Offers
                     </Link>
+                    <Link to="/transactions" className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-primary-600">
+                      My Transactions
+                    </Link>
                     <Link to="/my-verifications" className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-primary-600">
                       My Verifications
                     </Link>
@@ -184,6 +187,13 @@ const Navbar = () => {
                   onClick={() => setIsOpen(false)}
                 >
                   My Offers
+                </Link>
+                <Link 
+                  to="/transactions" 
+                  className="block px-3 py-3 rounded-md text-base font-medium text-gray-900 hover:bg-gray-50"
+                  onClick={() => setIsOpen(false)}
+                >
+                  My Transactions
                 </Link>
                 <Link 
                   to="/my-verifications" 

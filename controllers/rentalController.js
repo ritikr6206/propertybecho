@@ -291,6 +291,10 @@ exports.approveApplication = async (req, res, next) => {
       link: `/rentals/my-applications`
     });
 
+    // Auto-create transaction
+    const { createTransactionFromRental } = require("../services/transactionService");
+    await createTransactionFromRental(application, property);
+
     const io = getIO();
     if (io) {
       io.to(`user:${application.tenant.toString()}`).emit("rental:updated", { applicationId: application._id, status: application.status });

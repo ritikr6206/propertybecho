@@ -30,7 +30,15 @@ const notificationSchema = new mongoose.Schema(
         "rental_application_submitted",
         "rental_application_approved",
         "rental_application_rejected",
-        "rental_application_withdrawn"
+        "rental_application_withdrawn",
+        "transaction_created",
+        "transaction_status_changed",
+        "transaction_completed",
+        "transaction_cancelled",
+        "transaction_document_uploaded",
+        "transaction_document_verified",
+        "dispute_opened",
+        "dispute_resolved"
       ],
       required: true,
     },
