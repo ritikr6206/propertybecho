@@ -175,7 +175,7 @@ export default function TransactionDetailsPage() {
 
   const fetchTransaction = async () => {
     try {
-      const { data } = await api.get(`/api/transactions/${id}`);
+      const { data } = await api.get(`/transactions/${id}`);
       setTransaction(data.transaction || data);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load transaction');
@@ -184,7 +184,7 @@ export default function TransactionDetailsPage() {
 
   const fetchTimeline = async () => {
     try {
-      const { data } = await api.get(`/api/transactions/${id}/timeline`);
+      const { data } = await api.get(`/transactions/${id}/timeline`);
       setTimeline(data.timeline || data);
     } catch {
       setTimeline([]);
@@ -193,7 +193,7 @@ export default function TransactionDetailsPage() {
 
   const fetchDocuments = async () => {
     try {
-      const { data } = await api.get(`/api/transactions/${id}/documents`);
+      const { data } = await api.get(`/transactions/${id}/documents`);
       setDocuments(data.documents || data);
     } catch {
       setDocuments([]);
@@ -220,7 +220,7 @@ export default function TransactionDetailsPage() {
   const handleStatusUpdate = async (newStatus) => {
     setActionLoading(true);
     try {
-      await api.patch(`/api/transactions/${id}/status`, { status: newStatus });
+      await api.patch(`/transactions/${id}/status`, { status: newStatus });
       await Promise.all([fetchTransaction(), fetchTimeline()]);
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to update status');
@@ -233,7 +233,7 @@ export default function TransactionDetailsPage() {
     if (!cancelReason.trim()) return;
     setActionLoading(true);
     try {
-      await api.patch(`/api/transactions/${id}/cancel`, { reason: cancelReason.trim() });
+      await api.patch(`/transactions/${id}/cancel`, { reason: cancelReason.trim() });
       setCancelModal(false);
       setCancelReason('');
       await Promise.all([fetchTransaction(), fetchTimeline()]);
@@ -248,7 +248,7 @@ export default function TransactionDetailsPage() {
     if (!disputeReason.trim()) return;
     setActionLoading(true);
     try {
-      await api.post('/api/disputes', {
+      await api.post('/disputes', {
         transactionId: id,
         reason: disputeReason.trim(),
         description: disputeDescription.trim(),
@@ -271,7 +271,7 @@ export default function TransactionDetailsPage() {
       const formData = new FormData();
       formData.append('document', uploadFile);
       formData.append('documentType', uploadDocType);
-      await api.post(`/api/transactions/${id}/documents`, formData, {
+      await api.post(`/transactions/${id}/documents`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       setUploadFile(null);
@@ -286,7 +286,7 @@ export default function TransactionDetailsPage() {
 
   const handleDocumentAction = async (docId, action) => {
     try {
-      await api.patch(`/api/transactions/${id}/documents/${docId}`, { status: action });
+      await api.patch(`/transactions/${id}/documents/${docId}/verify`, { action });
       await fetchDocuments();
     } catch (err) {
       alert(err.response?.data?.message || `Failed to ${action} document`);

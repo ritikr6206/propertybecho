@@ -132,21 +132,18 @@ transactionSchema.index({ property: 1 });
 transactionSchema.index({ offer: 1 }, { sparse: true });
 transactionSchema.index({ rentalApplication: 1 }, { sparse: true });
 transactionSchema.index({ status: 1, createdAt: -1 });
-transactionSchema.index({ transactionNumber: 1 });
-
 // ─── Auto-generate transaction number before save ───────────────
-transactionSchema.pre("save", async function (next) {
+transactionSchema.pre("save", async function () {
   if (this.isNew && !this.transactionNumber) {
     const year = new Date().getFullYear();
     const counter = await Counter.findByIdAndUpdate(
       { _id: `transaction_${year}` },
       { $inc: { seq: 1 } },
-      { new: true, upsert: true }
+      { returnDocument: 'after', upsert: true }
     );
     const paddedSeq = String(counter.seq).padStart(6, "0");
     this.transactionNumber = `PB-TXN-${year}-${paddedSeq}`;
   }
-  next();
 });
 
 module.exports = mongoose.model("Transaction", transactionSchema);

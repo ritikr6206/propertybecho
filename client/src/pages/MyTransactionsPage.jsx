@@ -283,7 +283,7 @@ export default function MyTransactionsPage() {
       setError(null);
       try {
         const params = activeTab !== 'all' ? { status: activeTab } : {};
-        const { data } = await api.get('/api/transactions', { params });
+        const { data } = await api.get('/transactions', { params });
         if (!cancelled) {
           setTransactions(data.transactions || data.data || data || []);
         }
