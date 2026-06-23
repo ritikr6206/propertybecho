@@ -82,11 +82,11 @@ exports.updateVerificationStatus = asyncHandler(async (req, res) => {
 
   // If approved, update the Property model
   if (status === "approved") {
-    await Property.findByIdAndUpdate(verification.property, {
-      verificationLevel: "document_verified", // Can be extended to fully_verified later
-      verifiedAt: Date.now(),
-      $inc: { verificationScore: 40 }, // Base score for document verification
-    });
+    const property = await Property.findById(verification.property);
+    property.verificationLevel = "document_verified";
+    property.verifiedAt = Date.now();
+    property.verificationScore = Math.min((property.verificationScore || 0) + 40, 100);
+    await property.save();
   }
 
   // Generate Notification for the Property Owner
