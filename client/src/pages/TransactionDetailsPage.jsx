@@ -176,7 +176,7 @@ export default function TransactionDetailsPage() {
   const fetchTransaction = async () => {
     try {
       const { data } = await api.get(`/transactions/${id}`);
-      setTransaction(data.transaction || data);
+      setTransaction(data.data || data.transaction || data);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load transaction');
     }
@@ -185,7 +185,8 @@ export default function TransactionDetailsPage() {
   const fetchTimeline = async () => {
     try {
       const { data } = await api.get(`/transactions/${id}/timeline`);
-      setTimeline(data.timeline || data);
+      const timelineData = data.data || data.timeline || data || [];
+      setTimeline(Array.isArray(timelineData) ? timelineData : []);
     } catch {
       setTimeline([]);
     }
@@ -194,7 +195,8 @@ export default function TransactionDetailsPage() {
   const fetchDocuments = async () => {
     try {
       const { data } = await api.get(`/transactions/${id}/documents`);
-      setDocuments(data.documents || data);
+      const docsData = data.data || data.documents || data || [];
+      setDocuments(Array.isArray(docsData) ? docsData : []);
     } catch {
       setDocuments([]);
     }
