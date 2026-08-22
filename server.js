@@ -23,14 +23,15 @@ app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
 // ── Rate Limiting ───────────────────────────────────────────────
+const isDev = process.env.NODE_ENV !== "production";
 const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 200,
+  max: isDev ? 2000 : 200,
   message: { success: false, error: "Too many requests, please try again later" },
 });
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: process.env.NODE_ENV === "production" ? 10 : 100,
+  max: isDev ? 500 : 10,
   message: { success: false, error: "Too many login attempts, please try again later" },
 });
 app.use("/api", globalLimiter);
@@ -54,6 +55,8 @@ app.use("/api/notifications", require("./routes/notificationRoutes"));
 app.use("/api/location", require("./routes/locationRoutes"));
 app.use("/api/transactions", require("./routes/transactionRoutes"));
 app.use("/api/disputes", require("./routes/disputeRoutes"));
+app.use("/api/fraud-reports", require("./routes/fraudRoutes"));
+app.use("/api/community-reports", require("./routes/communityReportRoutes"));
 
 // ─── Health Check Route ─────────────────────────────────────────
 app.get("/", (req, res) => {

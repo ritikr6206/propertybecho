@@ -44,6 +44,8 @@ import AdminVerificationsPage from './pages/admin/AdminVerificationsPage';
 import AdminAnalyticsPage from './pages/admin/AdminAnalyticsPage';
 import AdminLogsPage from './pages/admin/AdminLogsPage';
 import AdminRentalApplicationsPage from './pages/admin/AdminRentalApplicationsPage';
+import AdminFraudReportsPage from './pages/admin/AdminFraudReportsPage';
+import AdminFraudReportDetailPage from './pages/admin/AdminFraudReportDetailPage';
 
 function App() {
   return (
@@ -62,6 +64,8 @@ function App() {
                 <Route path="analytics" element={<AdminAnalyticsPage />} />
                 <Route path="logs" element={<AdminLogsPage />} />
                 <Route path="rentals" element={<AdminRentalApplicationsPage />} />
+                <Route path="fraud-reports" element={<AdminFraudReportsPage />} />
+                <Route path="fraud-reports/:id" element={<AdminFraudReportDetailPage />} />
               </Route>
             </Route>
 

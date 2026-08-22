@@ -7,6 +7,7 @@ import {
   ShieldCheck, 
   BarChart3, 
   ClipboardList,
+  AlertTriangle,
   X,
   Home
 } from 'lucide-react';
@@ -17,6 +18,7 @@ const AdminSidebar = ({ sidebarOpen, setSidebarOpen }) => {
     { name: 'Users', href: '/admin/users', icon: Users },
     { name: 'Properties', href: '/admin/properties', icon: Building2 },
     { name: 'Verifications', href: '/admin/verifications', icon: ShieldCheck },
+    { name: 'Fraud Reports', href: '/admin/fraud-reports', icon: AlertTriangle },
     { name: 'Analytics', href: '/admin/analytics', icon: BarChart3 },
     { name: 'Audit Logs', href: '/admin/logs', icon: ClipboardList },
   ];

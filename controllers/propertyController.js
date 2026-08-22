@@ -2,6 +2,25 @@ const Property = require("../models/Property");
 const RentalApplication = require("../models/RentalApplication");
 const ApiError = require("../utils/ApiError");
 const asyncHandler = require("../utils/asyncHandler");
+const { analyzeProperty } = require("../services/fraudScoreService");
+
+// ── Fire-and-forget fraud analysis (never blocks the response) ──
+const triggerFraudAnalysis = (propertyId, ownerId, action) => {
+  setImmediate(() => {
+    analyzeProperty(propertyId, ownerId)
+      .then((report) => {
+        console.log(
+          `[FraudDetection] ${action}: propertyId=${propertyId} score=${report.fraudScore} risk=${report.riskLevel}`
+        );
+      })
+      .catch((err) => {
+        console.error(
+          `[FraudDetection] ${action} failed for propertyId=${propertyId}:`,
+          err.message
+        );
+      });
+  });
+};
 
 // ─────────────────────────────────────────────────────────────────
 // @desc    Create a new property listing
@@ -27,6 +46,9 @@ exports.createProperty = asyncHandler(async (req, res) => {
     message: "Property listed successfully",
     property,
   });
+
+  // ── Async fraud analysis (fire-and-forget, never blocks) ──
+  triggerFraudAnalysis(property._id, req.user.id, "PROPERTY_CREATED");
 });
 
 // ─────────────────────────────────────────────────────────────────
@@ -202,6 +224,9 @@ exports.updateProperty = asyncHandler(async (req, res) => {
     message: "Property updated successfully",
     property,
   });
+
+  // ── Async fraud analysis (fire-and-forget, never blocks) ──
+  triggerFraudAnalysis(property._id, property.owner.toString(), "PROPERTY_UPDATED");
 });
 
 // ─────────────────────────────────────────────────────────────────
