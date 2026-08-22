@@ -1,2 +1,11 @@
 node_modules/
 .env
+
+# Python ML Service
+ml_service/venv/
+ml_service/__pycache__/
+ml_service/models/__pycache__/
+ml_service/trained_models/*.pkl
+ml_service/trained_models/*.joblib
+*.pyc
+.DS_Store
