@@ -1,29 +1,32 @@
 // ─────────────────────────────────────────────────────────────────
 // Adapter Registry — Pluggable Hash Backends
 // ─────────────────────────────────────────────────────────────────
-// To add a new backend (e.g., CLIP embeddings):
+// Supports multiple co-existing algorithms. The active adapter
+// can be switched via the ML_ADAPTER environment variable:
 //
-//   1. Create services/imageSimilarity/clipAdapter.js implementing:
-//      { algorithm: string, format: string, computeHash(buffer), compareHashes(h1, h2) }
-//
-//   2. Register it here:
-//      const clipAdapter = require("./clipAdapter");
-//      adapters.set(clipAdapter.algorithm, clipAdapter);
-//
-//   3. Set the active adapter:
-//      module.exports.activeAdapter = clipAdapter;
+//   ML_ADAPTER=dhash_8x8   → perceptual hashing (default, no ML needed)
+//   ML_ADAPTER=clip_vit_b32 → CLIP deep learning (requires ML service)
 //
 // The rest of the system (service, engine rule) is adapter-agnostic.
 // ─────────────────────────────────────────────────────────────────
 
 const perceptualHashAdapter = require("./perceptualHashAdapter");
+const clipAdapter = require("./clipAdapter");
 
 // ── Adapter registry (supports multiple co-existing algorithms) ──
 const adapters = new Map();
 adapters.set(perceptualHashAdapter.algorithm, perceptualHashAdapter);
+adapters.set(clipAdapter.algorithm, clipAdapter);
 
-// ── Active adapter (the one used for new computations) ──────────
-const activeAdapter = perceptualHashAdapter;
+// ── Active adapter (configurable via env var) ───────────────────
+const adapterName = process.env.ML_ADAPTER || "dhash_8x8";
+const activeAdapter = adapters.get(adapterName) || perceptualHashAdapter;
+
+if (adapterName === clipAdapter.algorithm) {
+  console.log("🧠 Image Similarity: CLIP ViT-B/32 (ML-powered)");
+} else {
+  console.log("🔷 Image Similarity: dHash 8x8 (perceptual hashing)");
+}
 
 /**
  * Get adapter by algorithm name.
