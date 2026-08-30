@@ -123,6 +123,7 @@ class PriceModel:
             collection = db["properties"]
 
             # Query active properties with valid price and area
+            # Exclude fraud-labeled properties (manipulated prices corrupt training)
             query = {
                 "isDeleted": {"$ne": True},
                 "price": {"$gt": 0},
@@ -130,6 +131,7 @@ class PriceModel:
                 "city": {"$exists": True, "$ne": ""},
                 "propertyType": {"$exists": True, "$ne": ""},
                 "listingType": {"$exists": True, "$ne": ""},
+                "$or": [{"_fraud_label": False}, {"_fraud_label": {"$exists": False}}],
             }
             projection = {
                 "price": 1, "area": 1, "areaUnit": 1,

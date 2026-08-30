@@ -1,0 +1,16 @@
+Mode,Precision,Recall,F1_Score,Accuracy,TP,FP,TN,FN,Avg_Time_ms
+Heuristic-Only,1.0,0.3,0.4615,0.825,150,0,1500,350,3.11
+ML-Only,0.2744,0.98,0.4287,0.347,490,1296,204,10,80.39
+Hybrid,0.9164,0.57,0.7028,0.8795,285,26,1474,215,84.23
+
+API_Latency_Benchmark_ms,4139.68
+
+Adapter,Detected,Total,Detection_Rate
+dHash,100,100,1.0
+CLIP,90,100,0.9
+
+Ablation_Config,Precision,Recall,F1_Score,Accuracy
+Full Hybrid,0.9164,0.57,0.7028,0.8795
+No CLIP,1.0,0.308,0.4709,0.827
+No RF Price,0.9396,0.342,0.5015,0.83
+No TF-IDF Text,0.9164,0.57,0.7028,0.8795

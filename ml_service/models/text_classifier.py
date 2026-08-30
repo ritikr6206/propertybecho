@@ -168,27 +168,35 @@ class TextClassifier:
         legit_labels = [0] * len(legit_texts)
 
         # ── Fetch real descriptions from MongoDB ─────────────────
-        real_descriptions = []
+        # Use _fraud_label field to properly separate fraud vs legit
+        real_legit = []
+        real_fraud = []
         client = None
         try:
-            print("[TextClassifier] Connecting to MongoDB…")
+            print("[TextClassifier] Connecting to MongoDB...")
             client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=10000)
             db = client["real_estate_db"]
             collection = db["properties"]
 
-            query = {
-                "isDeleted": {"$ne": True},
-                "description": {"$exists": True, "$ne": ""},
-            }
-            projection = {"description": 1}
+            # Fetch legit descriptions
+            legit_docs = list(collection.find(
+                {"isDeleted": {"$ne": True}, "description": {"$exists": True, "$ne": ""},
+                 "$or": [{"_fraud_label": False}, {"_fraud_label": {"$exists": False}}]},
+                {"description": 1}
+            ))
+            real_legit = [d["description"] for d in legit_docs
+                          if d.get("description") and len(d["description"].strip()) > 10]
 
-            docs = list(collection.find(query, projection))
-            real_descriptions = [
-                doc["description"]
-                for doc in docs
-                if doc.get("description") and len(doc["description"].strip()) > 10
-            ]
-            print(f"[TextClassifier] Fetched {len(real_descriptions)} real descriptions from MongoDB")
+            # Fetch fraud descriptions (scam_description type has the text-based fraud)
+            fraud_docs = list(collection.find(
+                {"_fraud_label": True, "_fraud_type": "scam_description",
+                 "description": {"$exists": True, "$ne": ""}},
+                {"description": 1}
+            ))
+            real_fraud = [d["description"] for d in fraud_docs
+                          if d.get("description") and len(d["description"].strip()) > 10]
+
+            print(f"[TextClassifier] Fetched {len(real_legit)} legit + {len(real_fraud)} fraud descriptions from MongoDB")
 
         except Exception as e:
             print(f"[TextClassifier] MongoDB fetch failed (training on synthetic data only): {e}")
@@ -196,9 +204,11 @@ class TextClassifier:
             if client:
                 client.close()
 
-        # Add real descriptions as legitimate samples
-        legit_texts.extend(real_descriptions)
-        legit_labels.extend([0] * len(real_descriptions))
+        # Add real descriptions with correct labels
+        legit_texts.extend(real_legit)
+        legit_labels.extend([0] * len(real_legit))
+        fraud_texts.extend(real_fraud)
+        fraud_labels.extend([1] * len(real_fraud))
 
         # ── Combine all data ─────────────────────────────────────
         all_texts = fraud_texts + legit_texts

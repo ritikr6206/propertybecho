@@ -1,0 +1,98 @@
+{
+  "experiment_date": "2026-08-31T01:15:28.428145",
+  "dataset": {
+    "total": 2000,
+    "legitimate": 1500,
+    "fraudulent": 500
+  },
+  "modes": {
+    "heuristic_only": {
+      "precision": 1.0,
+      "recall": 0.3,
+      "f1_score": 0.4615,
+      "accuracy": 0.825,
+      "tp": 150,
+      "fp": 0,
+      "tn": 1500,
+      "fn": 350,
+      "avg_time_ms": 3.11
+    },
+    "ml_only": {
+      "precision": 0.2744,
+      "recall": 0.98,
+      "f1_score": 0.4287,
+      "accuracy": 0.347,
+      "tp": 490,
+      "fp": 1296,
+      "tn": 204,
+      "fn": 10,
+      "avg_time_ms": 80.39
+    },
+    "hybrid": {
+      "precision": 0.9164,
+      "recall": 0.57,
+      "f1_score": 0.7028,
+      "accuracy": 0.8795,
+      "tp": 285,
+      "fp": 26,
+      "tn": 1474,
+      "fn": 215,
+      "avg_time_ms": 84.23
+    }
+  },
+  "api_latency_benchmark_ms": 4139.68,
+  "adapter_comparison": {
+    "dhash": {
+      "detected": 100,
+      "total": 100,
+      "detection_rate": 1.0
+    },
+    "clip": {
+      "detected": 90,
+      "total": 100,
+      "detection_rate": 0.9
+    }
+  },
+  "ablation_study": {
+    "Full Hybrid": {
+      "precision": 0.9164,
+      "recall": 0.57,
+      "f1_score": 0.7028,
+      "accuracy": 0.8795,
+      "tp": 285,
+      "fp": 26,
+      "tn": 1474,
+      "fn": 215
+    },
+    "No CLIP": {
+      "precision": 1.0,
+      "recall": 0.308,
+      "f1_score": 0.4709,
+      "accuracy": 0.827,
+      "tp": 154,
+      "fp": 0,
+      "tn": 1500,
+      "fn": 346
+    },
+    "No RF Price": {
+      "precision": 0.9396,
+      "recall": 0.342,
+      "f1_score": 0.5015,
+      "accuracy": 0.83,
+      "tp": 171,
+      "fp": 11,
+      "tn": 1489,
+      "fn": 329
+    },
+    "No TF-IDF Text": {
+      "precision": 0.9164,
+      "recall": 0.57,
+      "f1_score": 0.7028,
+      "accuracy": 0.8795,
+      "tp": 285,
+      "fp": 26,
+      "tn": 1474,
+      "fn": 215
+    }
+  }
+}
